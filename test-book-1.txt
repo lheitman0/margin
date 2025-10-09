@@ -1,0 +1,49 @@
+The Margin Test Book
+====================
+
+Chapter 1: Introduction
+
+This is a simple test book for the Margin reading app. It demonstrates the core functionality of reading text files and chatting with an AI assistant about the content.
+
+The Margin app allows you to:
+- Read books in multiple formats (TXT, PDF, EPUB)
+- Chat with an AI assistant that has full knowledge of the book
+- Take notes while reading
+- Have your reading progress and chat history persist across sessions
+
+Chapter 2: Technical Details
+
+Margin is built with:
+- Electron for the desktop application framework
+- React and TypeScript for the user interface
+- OpenAI's Assistants API with RAG for intelligent conversations
+- Supabase for storing metadata and chat history
+- Local file storage for privacy
+
+The app uses a vector store to enable semantic search across your entire book, allowing the AI assistant to quickly find and reference relevant passages when answering your questions.
+
+Chapter 3: How to Use
+
+1. Launch the app from terminal: `margin path/to/book.txt`
+2. Wait for the assistant to be created (first time only)
+3. Read your book in the main viewer
+4. Toggle the chat panel to ask questions
+5. Toggle the notes panel to take notes
+6. Your progress is saved automatically
+
+Chapter 4: Future Features
+
+Planned enhancements include:
+- Full PDF and EPUB rendering support
+- Text highlighting and annotations
+- CMD+L to add selected text as context
+- Multiple books library view
+- Export notes to Markdown
+- Keyboard shortcuts help overlay
+- Dark/light theme toggle
+
+The End
+=======
+
+This test book should help verify that the app is working correctly!
+
