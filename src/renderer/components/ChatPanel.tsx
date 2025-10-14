@@ -13,11 +13,12 @@ interface ChatPanelProps {
   bookTitle: string;
   currentPage: number;
   onClose: () => void;
+  chatInput: string;
+  setChatInput: (input: string) => void;
 }
 
-function ChatPanel({ bookId, bookTitle, currentPage, onClose }: ChatPanelProps) {
+function ChatPanel({ bookId, bookTitle, currentPage, onClose, chatInput, setChatInput }: ChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [showNewChatConfirm, setShowNewChatConfirm] = useState(false);
@@ -76,10 +77,10 @@ function ChatPanel({ bookId, bookTitle, currentPage, onClose }: ChatPanelProps) 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!input.trim() || loading) return;
+    if (!chatInput.trim() || loading) return;
 
-    const userMessage = input.trim();
-    setInput('');
+    const userMessage = chatInput.trim();
+    setChatInput('');
     setLoading(true);
 
     try {
@@ -176,9 +177,9 @@ function ChatPanel({ bookId, bookTitle, currentPage, onClose }: ChatPanelProps) 
       <form className="chat-input-container" onSubmit={handleSubmit}>
         <textarea
           className="chat-input"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about this book..."
+          value={chatInput}
+          onChange={(e) => setChatInput(e.target.value)}
+          placeholder="Ask about this book... (CMD+L to add selected text)"
           rows={3}
           disabled={loading}
           onKeyDown={(e) => {
@@ -188,7 +189,7 @@ function ChatPanel({ bookId, bookTitle, currentPage, onClose }: ChatPanelProps) 
             }
           }}
         />
-        <button type="submit" className="chat-send-btn" disabled={loading || !input.trim()}>
+        <button type="submit" className="chat-send-btn" disabled={loading || !chatInput.trim()}>
           {loading ? '...' : 'Send'}
         </button>
       </form>

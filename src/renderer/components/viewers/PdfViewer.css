@@ -49,20 +49,63 @@
   text-align: center;
 }
 
-.pdf-content {
+.pdf-container {
   flex: 1;
   overflow: auto;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: 20px;
-  background: #f5f5f5;
+  background: #525252;
 }
 
-.pdf-canvas {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  background: white;
+.pdf-page {
+  position: relative;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.pdf-page canvas {
   display: block;
+  background: white;
+  position: relative;
+  z-index: 1;
+}
+
+.pdf-text-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  line-height: 1;
+  user-select: text;
+  z-index: 2; /* Above canvas */
+  cursor: text;
+  /* Debug mode - uncomment to see text layer:
+  background: rgba(255, 0, 0, 0.1);
+  */
+}
+
+.pdf-text-layer > span {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  pointer-events: auto;
+  /* Debug mode - uncomment to see text:
+  color: red !important;
+  background: yellow;
+  */
+}
+
+.pdf-text-item {
+  display: inline-block;
+}
+
+.pdf-text-layer ::selection {
+  background: rgba(0, 123, 255, 0.5);
+  color: rgba(0, 0, 0, 0.8);
 }
 
 .pdf-placeholder {

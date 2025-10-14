@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import BookViewer from './components/BookViewer';
 import ChatPanel from './components/ChatPanel';
 import NotesPanel from './components/NotesPanel';
+import Toast from './components/Toast';
 import './App.css';
 
 interface Book {
@@ -24,6 +25,9 @@ function App() {
   const [currentPage, setCurrentPage] = useState(0);
   const [panelWidth, setPanelWidth] = useState(400); // Right panel width
   const [chatHeight, setChatHeight] = useState(50); // Chat height percentage when both open
+  const [chatInput, setChatInput] = useState(''); // Lifted chat input state
+  const [notes, setNotes] = useState(''); // Lifted notes state
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     // Load book data from Electron
@@ -33,6 +37,79 @@ function App() {
       setLoading(false);
     });
   }, []);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // CMD+L: Add selected text to chat
+      if ((e.metaKey || e.ctrlKey) && e.key === 'l') {
+        e.preventDefault();
+        handleAddToChat();
+      }
+
+      // CMD+K: Add selected text to notes
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        handleAddToNotes();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [chatInput, notes, currentPage, chatOpen, notesOpen]);
+
+  const handleAddToChat = () => {
+    const selection = window.getSelection();
+    const selectedText = selection?.toString().trim();
+
+    if (!selectedText) {
+      return; // No selection, silent fail
+    }
+
+    // Format the text with page number
+    const formattedText = `From pg ${currentPage}:\n"""\n${selectedText}\n"""\n\n`;
+
+    // Append to existing chat input
+    setChatInput((prev) => prev + formattedText);
+
+    // Auto-open chat panel if closed
+    if (!chatOpen) {
+      setChatOpen(true);
+    }
+
+    // Show toast feedback
+    setToastMessage('Added to chat');
+
+    // Clear selection
+    selection?.removeAllRanges();
+  };
+
+  const handleAddToNotes = () => {
+    const selection = window.getSelection();
+    const selectedText = selection?.toString().trim();
+
+    if (!selectedText) {
+      return; // No selection, silent fail
+    }
+
+    // Format with timestamp and separator
+    const timestamp = new Date().toLocaleString();
+    const formattedText = `\n\n--- Added ${timestamp} ---\n${selectedText}\n`;
+
+    // Append to notes
+    setNotes((prev) => prev + formattedText);
+
+    // Auto-open notes panel if closed
+    if (!notesOpen) {
+      setNotesOpen(true);
+    }
+
+    // Show toast feedback
+    setToastMessage('Added to notes');
+
+    // Clear selection
+    selection?.removeAllRanges();
+  };
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -113,14 +190,14 @@ function App() {
           <button
             className={`panel-toggle ${chatOpen ? 'active' : ''}`}
             onClick={() => setChatOpen(!chatOpen)}
-            title="Toggle Chat (CMD+J)"
+            title="Toggle Chat"
           >
             Chat
           </button>
           <button
             className={`panel-toggle ${notesOpen ? 'active' : ''}`}
             onClick={() => setNotesOpen(!notesOpen)}
-            title="Toggle Notes (CMD+Shift+N)"
+            title="Toggle Notes"
           >
             Notes
           </button>
@@ -152,6 +229,8 @@ function App() {
                     bookTitle={book.title || book.file_name}
                     currentPage={currentPage}
                     onClose={() => setChatOpen(false)}
+                    chatInput={chatInput}
+                    setChatInput={setChatInput}
                   />
                 </div>
               )}
@@ -168,6 +247,8 @@ function App() {
                   <NotesPanel
                     bookName={book.file_name}
                     onClose={() => setNotesOpen(false)}
+                    notes={notes}
+                    setNotes={setNotes}
                   />
                 </div>
               )}
@@ -175,6 +256,13 @@ function App() {
           </>
         )}
       </div>
+
+      {toastMessage && (
+        <Toast
+          message={toastMessage}
+          onClose={() => setToastMessage(null)}
+        />
+      )}
     </div>
   );
 }

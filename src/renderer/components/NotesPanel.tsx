@@ -4,19 +4,24 @@ import './NotesPanel.css';
 interface NotesPanelProps {
   bookName: string;
   onClose: () => void;
+  notes: string;
+  setNotes: (notes: string) => void;
 }
 
-function NotesPanel({ bookName, onClose }: NotesPanelProps) {
-  const [notes, setNotes] = useState('');
+function NotesPanel({ bookName, onClose, notes, setNotes }: NotesPanelProps) {
   const [saving, setSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const notesFilePath = useRef<string>('');
   const notesFileName = useRef<string>('');
+  const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
-    loadNotes();
-  }, [bookName]);
+    if (!initialized) {
+      loadNotes();
+      setInitialized(true);
+    }
+  }, [bookName, initialized]);
 
   const loadNotes = async () => {
     try {
@@ -31,8 +36,10 @@ function NotesPanel({ bookName, onClose }: NotesPanelProps) {
       // Load existing notes if file exists
       const exists = await window.electronAPI.fileExists(notesFilePath.current);
       if (exists) {
-        const content = await window.electronAPI.readFile(notesFilePath.current);
-        setNotes(content);
+        const base64Content = await window.electronAPI.readFile(notesFilePath.current);
+        // Decode from base64 (readFile returns base64 for all files)
+        const textContent = atob(base64Content);
+        setNotes(textContent);
       }
     } catch (error) {
       console.error('Error loading notes:', error);
@@ -121,7 +128,7 @@ function NotesPanel({ bookName, onClose }: NotesPanelProps) {
 
       <div className="notes-footer">
         <div className="notes-hint">
-          CMD+K to add selected AI response • CMD+S to save manually
+          CMD+K to add selected text • CMD+S to save manually
         </div>
         <div className="notes-file-path">
           {notesFileName.current}
