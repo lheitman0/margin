@@ -140,10 +140,24 @@ If you've opened the book before, it launches instantly w/ no re-processing
 - Type freely—auto-saves to `./notes/bookname_notes.txt`
 - **X**: Close the notes panel
 
-### Keyboard Shortcuts (wip)
-- `Cmd+Shift+C`: Toggle chat
-- `Cmd+Shift+N`: Toggle notes
-- `Cmd+L`: Highlight text for context
+### Keyboard Shortcuts
+- **`CMD+J`**: Toggle chat panel
+- **`CMD+Shift+N`**: Toggle notes panel
+- **`CMD+C`** then **`CMD+L`**: Copy text in Preview, then add to chat (PDF only)
+- **`CMD+K`**: Add selected text to notes (works in TXT/EPUB viewers)
+- **`CMD+S`** (in notes): Manual save
+- **`Enter`** (in chat): Send message (use Shift+Enter for new line)
+
+### PDF Reading (Preview Integration)
+When you open a PDF, it automatically opens in macOS Preview for the best reading experience:
+
+1. **Read in Preview** - Perfect native rendering and smooth text selection
+2. **Copy text** - Press `CMD+C` to copy text in Preview
+3. **Add to chat** - Press `CMD+L` to add copied text to your chat
+4. **Ask questions** - Type your question and send to AI
+
+**Why Preview?**  
+Native macOS Preview provides superior PDF rendering and text selection compared to browser-based viewers. Margin acts as your AI companion while Preview handles the reading. This way you can still get all of the benefits of highlighting in preview too.
 
 
 ## Troubleshooting
