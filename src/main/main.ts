@@ -1,11 +1,21 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, clipboard, globalShortcut } from 'electron';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 import { BookManager } from './services/book-manager';
 import { Book } from './services/supabase.service';
 
-// Load environment variables
-dotenv.config();
+// Load environment variables from the correct location
+// In development: project root
+// In production: app root (where package.json is)
+const envPath = app.isPackaged
+  ? path.join(process.resourcesPath, '.env') // Production: look in resources
+  : path.join(__dirname, '../../.env'); // Development: look in project root
+
+const envResult = dotenv.config({ path: envPath, override: true }); // Force override system env vars
+if (envResult.error) {
+  console.error('❌ Error loading .env:', envResult.error.message);
+  process.exit(1);
+}
 
 let mainWindow: BrowserWindow | null = null;
 let bookManager: BookManager | null = null;
@@ -29,9 +39,6 @@ function initializeServices() {
     process.exit(1);
   }
 
-  // Debug: Verify which API key is loaded
-  console.log('OpenAI API Key loaded:', openaiApiKey.substring(0, 20) + '...');
-
   bookManager = new BookManager(openaiApiKey, supabaseUrl, supabaseKey);
 }
 
@@ -39,16 +46,30 @@ function initializeServices() {
  * Create the main application window
  */
 function createWindow(book: Book) {
+  // Get screen dimensions
+  const { screen } = require('electron');
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
+
+  // Sidebar dimensions
+  const sidebarWidth = 450;
+  const sidebarHeight = screenHeight;
+  const xPosition = screenWidth - sidebarWidth;
+
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    width: sidebarWidth,
+    height: sidebarHeight,
+    x: xPosition,
+    y: 0,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
     },
     title: `Margin - ${book.title || book.file_name}`,
-    show: false, // Don't show until ready
+    alwaysOnTop: true, // Float over other windows
+    resizable: true,   // Allow user to adjust width
+    show: false,       // Don't show until ready
   });
 
   // Load the React app
@@ -83,6 +104,17 @@ async function importAndLaunchBook(filePath: string) {
 
     // Create window and launch GUI
     createWindow(currentBook);
+
+    // If it's a PDF, open it in Preview
+    if (currentBook.file_type === 'pdf') {
+      console.log('📄 Opening PDF in Preview...');
+      const result = await openPDFInPreview(currentBook.file_path);
+      if (result.success) {
+        console.log('✅ PDF opened in Preview - Use CMD+C to copy text, then CMD+L to add to chat');
+      } else {
+        console.error('❌ Failed to open PDF in Preview:', result.error);
+      }
+    }
   } catch (error) {
     console.error('Failed to import book:', error);
     app.quit();
@@ -161,10 +193,66 @@ function setupIpcHandlers() {
 }
 
 /**
+ * Register global CMD+L shortcut for Preview integration
+ */
+function setupGlobalShortcuts() {
+  // CMD+L: Add clipboard text to chat
+  const registered = globalShortcut.register('CommandOrControl+L', () => {
+    if (!mainWindow) return;
+
+    const text = clipboard.readText();
+    
+    if (!text || text.trim().length === 0) {
+      // Show notification that clipboard is empty
+      mainWindow.webContents.send('show-notification', {
+        type: 'warning',
+        message: 'Copy text first (CMD+C), then press CMD+L'
+      });
+      return;
+    }
+
+    // Send clipboard text to renderer to add to chat
+    mainWindow.webContents.send('add-text-to-chat', text);
+    console.log(`📋 CMD+L: Added ${text.length} characters to chat`);
+  });
+
+  if (!registered) {
+    console.error('❌ Failed to register CMD+L shortcut');
+  } else {
+    console.log('✅ CMD+L shortcut registered');
+  }
+}
+
+/**
+ * Open PDF in Preview (macOS native app)
+ */
+async function openPDFInPreview(filePath: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    // shell.openPath opens file with default application (Preview for PDFs on macOS)
+    const result = await shell.openPath(filePath);
+    
+    if (result) {
+      // Non-empty string means error
+      return { success: false, error: result };
+    }
+    
+    console.log(`📄 Opened PDF in Preview: ${filePath}`);
+    return { success: true };
+  } catch (error) {
+    console.error('Error opening PDF:', error);
+    return {
+       success: false,
+       error: error instanceof Error ? error.message : 'Unknown error'
+    };
+  }
+}
+
+/**
  * App lifecycle
  */
 app.whenReady().then(() => {
   setupIpcHandlers();
+  setupGlobalShortcuts();
 
   // Get file path from command line arguments
   const args = process.argv.slice(process.defaultApp ? 2 : 1);
@@ -183,6 +271,9 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  // Unregister all shortcuts
+  globalShortcut.unregisterAll();
+  
   if (process.platform !== 'darwin') {
     app.quit();
   }
@@ -192,5 +283,10 @@ app.on('activate', () => {
   if (mainWindow === null && currentBook) {
     createWindow(currentBook);
   }
+});
+
+app.on('will-quit', () => {
+  // Clean up shortcuts
+  globalShortcut.unregisterAll();
 });
 

@@ -28,6 +28,7 @@ function App() {
   const [chatInput, setChatInput] = useState(''); // Lifted chat input state
   const [notes, setNotes] = useState(''); // Lifted notes state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false); // Help menu toggle
 
   useEffect(() => {
     // Load book data from Electron
@@ -36,53 +37,59 @@ function App() {
       setCurrentPage(bookData.current_page);
       setLoading(false);
     });
+
+    // Listen for CMD+L clipboard text from main process
+    window.electronAPI.onAddTextToChat((text) => {
+      // Format the text with page number
+      const formattedText = `From pg ${currentPage}:\n"""\n${text}\n"""\n\n`;
+      
+      // Append to chat input
+      setChatInput((prev) => prev + formattedText);
+      
+      // Auto-open chat panel
+      if (!chatOpen) {
+        setChatOpen(true);
+      }
+      
+      // Show success toast
+      setToastMessage('Added to chat');
+    });
+
+    // Listen for notifications from main process
+    window.electronAPI.onShowNotification((notification) => {
+      setToastMessage(notification.message);
+    });
   }, []);
 
   // Global keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // CMD+L: Add selected text to chat
-      if ((e.metaKey || e.ctrlKey) && e.key === 'l') {
+      // CMD+J: Toggle chat panel
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j' && !e.shiftKey) {
         e.preventDefault();
-        handleAddToChat();
+        setChatOpen((prev) => !prev);
+        return;
+      }
+
+      // CMD+Shift+N: Toggle notes panel
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        setNotesOpen((prev) => !prev);
+        return;
       }
 
       // CMD+K: Add selected text to notes
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      // Note: CMD+L is now handled globally by main process for Preview integration
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !e.shiftKey) {
         e.preventDefault();
         handleAddToNotes();
+        return;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [chatInput, notes, currentPage, chatOpen, notesOpen]);
-
-  const handleAddToChat = () => {
-    const selection = window.getSelection();
-    const selectedText = selection?.toString().trim();
-
-    if (!selectedText) {
-      return; // No selection, silent fail
-    }
-
-    // Format the text with page number
-    const formattedText = `From pg ${currentPage}:\n"""\n${selectedText}\n"""\n\n`;
-
-    // Append to existing chat input
-    setChatInput((prev) => prev + formattedText);
-
-    // Auto-open chat panel if closed
-    if (!chatOpen) {
-      setChatOpen(true);
-    }
-
-    // Show toast feedback
-    setToastMessage('Added to chat');
-
-    // Clear selection
-    selection?.removeAllRanges();
-  };
+  }, [notes, notesOpen, chatOpen]);
 
   const handleAddToNotes = () => {
     const selection = window.getSelection();
@@ -190,33 +197,82 @@ function App() {
           <button
             className={`panel-toggle ${chatOpen ? 'active' : ''}`}
             onClick={() => setChatOpen(!chatOpen)}
-            title="Toggle Chat"
+            title="Toggle Chat (CMD+J)"
           >
             Chat
           </button>
           <button
             className={`panel-toggle ${notesOpen ? 'active' : ''}`}
             onClick={() => setNotesOpen(!notesOpen)}
-            title="Toggle Notes"
+            title="Toggle Notes (CMD+Shift+N)"
           >
             Notes
+          </button>
+          <button
+            className={`panel-toggle help-toggle ${helpOpen ? 'active' : ''}`}
+            onClick={() => setHelpOpen(!helpOpen)}
+            title="Keyboard Shortcuts"
+          >
+            ?
           </button>
         </div>
       </div>
 
-      <div className="app-content">
-        <div className="book-viewer-container">
-          <BookViewer
-            book={book}
-            currentPage={currentPage}
-            onPageChange={handlePageChange}
-          />
+      {helpOpen && (
+        <div className="help-dropdown">
+          <h3>Keyboard Shortcuts</h3>
+          {book.file_type === 'pdf' && (
+            <div className="help-section">
+              <h4>PDF Mode (Preview):</h4>
+              <ul>
+                <li><kbd>CMD+C</kbd> Copy text in Preview</li>
+                <li><kbd>CMD+L</kbd> Add copied text to chat</li>
+              </ul>
+            </div>
+          )}
+          <div className="help-section">
+            <h4>Navigation:</h4>
+            <ul>
+              <li><kbd>CMD+J</kbd> Toggle chat panel</li>
+              <li><kbd>CMD+Shift+N</kbd> Toggle notes panel</li>
+            </ul>
+          </div>
+          <div className="help-section">
+            <h4>Actions:</h4>
+            <ul>
+              <li><kbd>CMD+K</kbd> Add selected text to notes</li>
+            </ul>
+          </div>
         </div>
+      )}
+
+      <div className="app-content">
+        {/* Hide book viewer for PDFs when panels are open */}
+        {!(book.file_type === 'pdf' && (chatOpen || notesOpen)) && (
+          <div className="book-viewer-container">
+            <BookViewer
+              book={book}
+              currentPage={currentPage}
+              onPageChange={handlePageChange}
+              chatOpen={chatOpen}
+              notesOpen={notesOpen}
+            />
+          </div>
+        )}
 
         {(chatOpen || notesOpen) && (
           <>
-            <div className="resize-handle" onMouseDown={handleHorizontalResize} />
-            <div className="panels-container" style={{ width: `${panelWidth}px` }}>
+            {/* Only show resize handle if book viewer is visible */}
+            {!(book.file_type === 'pdf') && (
+              <div className="resize-handle" onMouseDown={handleHorizontalResize} />
+            )}
+            <div 
+              className="panels-container" 
+              style={book.file_type === 'pdf' && (chatOpen || notesOpen)
+                ? { flex: 1, width: 'auto' } // Full width for PDF mode
+                : { width: `${panelWidth}px` } // Fixed width for other books
+              }
+            >
               {chatOpen && (
                 <div 
                   className="panel" 

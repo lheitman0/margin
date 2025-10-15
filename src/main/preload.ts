@@ -37,6 +37,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   fileExists: (filePath: string): Promise<boolean> =>
     ipcRenderer.invoke('file-exists', filePath),
+
+  // Preview integration - Listen for clipboard text from CMD+L
+  onAddTextToChat: (callback: (text: string) => void) => {
+    ipcRenderer.on('add-text-to-chat', (_, text) => callback(text));
+  },
+
+  // Listen for notifications
+  onShowNotification: (callback: (notification: { type: string; message: string }) => void) => {
+    ipcRenderer.on('show-notification', (_, notification) => callback(notification));
+  },
 });
 
 // Type definitions for renderer
@@ -50,6 +60,8 @@ export interface ElectronAPI {
   writeFile: (filePath: string, content: string) => Promise<void>;
   ensureDir: (dirPath: string) => Promise<void>;
   fileExists: (filePath: string) => Promise<boolean>;
+  onAddTextToChat: (callback: (text: string) => void) => void;
+  onShowNotification: (callback: (notification: { type: string; message: string }) => void) => void;
 }
 
 declare global {

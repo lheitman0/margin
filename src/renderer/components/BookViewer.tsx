@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import TxtViewer from './viewers/TxtViewer';
 import PdfViewer from './viewers/PdfViewer';
 import EpubViewer from './viewers/EpubViewer';
+import PreviewInfo from './PreviewInfo';
 import './BookViewer.css';
 
 interface Book {
@@ -15,9 +16,11 @@ interface BookViewerProps {
   book: Book;
   currentPage: number;
   onPageChange: (page: number) => void;
+  chatOpen: boolean;
+  notesOpen: boolean;
 }
 
-function BookViewer({ book, currentPage, onPageChange }: BookViewerProps) {
+function BookViewer({ book, currentPage, onPageChange, chatOpen, notesOpen }: BookViewerProps) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,12 +40,13 @@ function BookViewer({ book, currentPage, onPageChange }: BookViewerProps) {
             />
           );
         case 'pdf':
+          // PDFs are opened in Preview (macOS native)
+          // Only show PreviewInfo when no panels are open
+          if (chatOpen || notesOpen) {
+            return null; // Hide when panels are active
+          }
           return (
-            <PdfViewer
-              filePath={book.file_path}
-              currentPage={currentPage}
-              onPageChange={onPageChange}
-            />
+            <PreviewInfo bookTitle={book.title || book.file_name} />
           );
         case 'epub':
           return (
